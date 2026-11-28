@@ -1,0 +1,55 @@
+# --- Private: study and planning material (never public) ---
+SPEC.md
+docs/SPEC.md
+CLAUDE.md
+study/
+.claude/
+
+# --- Python environment and tool caches ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# --- Secrets ---
+.env
+.env.*
+*.pem
+*.key
+
+# --- Data (synthetic output and real downloads; never in git) ---
+data/
+*.vcf
+*.vcf.gz
+*.vcf.gz.tbi
+*.bcf
+
+# --- Spark local leftovers ---
+spark-warehouse/
+metastore_db/
+derby.log
+checkpoints/
+_checkpoints/
+
+# --- Terraform (phase 9): state can contain secrets in plain text ---
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+.terraform.tfstate.lock.info
+
+# --- Databricks bundles (phase 14) ---
+.databricks/
+
+# --- OS / editor ---
+.DS_Store
+.vscode/
+.idea/
