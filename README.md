@@ -29,4 +29,3 @@ The same seed always gives byte-identical files.
 | `pedigree.ped` | Family relationships |
 | `manifest.json` | Config and every planted defect |
 
-`data/` is git-ignored; regenerate it instead of committing it.
