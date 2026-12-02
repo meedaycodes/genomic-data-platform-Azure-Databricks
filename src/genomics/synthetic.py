@@ -165,8 +165,9 @@ def generate(out_dir: Path, cfg: GeneratorConfig = GeneratorConfig()) -> dict:
     _write_lines(out_dir / files["samples"], _samples_tsv(samples))
     _write_lines(out_dir / files["pedigree"], _pedigree(samples))
 
-    # Ground truth is computed from the final data, not from intentions, so it
-    # cannot drift from what is actually in the files.
+    # Counts (missing, call rate, multi-allelic, malformed) are computed from the
+    # final data. Duplicates and Mendelian errors are recorded as planted, which is
+    # only safe because no later step can undo them (see the ordering note above).
     low_idx = [s.sample_id for s in samples].index(low_call_id)
     low_missing = sum(v.genotypes[low_idx] is None for v in variants)
     manifest = {
