@@ -38,14 +38,11 @@ import random
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from genomics.reference import CONTIG_LENGTHS
+
 MISSING = "./."
 BASES = "ACGT"
 
-# Contig lengths per (build, chromosome). Readers can use these to detect the build.
-CONTIG_LENGTHS = {
-    ("GRCh38", "22"): 50_818_468,
-    ("GRCh37", "22"): 51_304_566,
-}
 # Naming convention only (a hint, not proof of build): GRCh38 data usually says
 # "chr22"; 1000 Genomes GRCh37 data says "22".
 CONTIG_PREFIX = {"GRCh38": "chr", "GRCh37": ""}
