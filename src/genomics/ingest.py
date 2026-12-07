@@ -49,6 +49,13 @@ BRONZE_COLUMNS = [
     ("source_file", "string"),
 ]
 
+QUARANTINE_COLUMNS = [
+    ("raw_line", "string"),
+    ("source_file", "string"),
+    ("malformed_reason", "string"),
+    ("n_fields", "int"),
+]
+
 SAMPLE_COLUMNS = [
     ("sample_id", "string"),
     ("family_id", "string"),

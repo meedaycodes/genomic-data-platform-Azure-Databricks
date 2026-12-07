@@ -29,3 +29,22 @@ The same seed always gives byte-identical files.
 | `pedigree.ped` | Family relationships |
 | `manifest.json` | Config and every planted defect |
 
+## Pipeline
+
+```bash
+VCF=data/synthetic/chr22.GRCh38.vcf
+uv run python -m genomics.ingest $VCF --out data/lake            # VCF → bronze + quarantine
+uv run python -m genomics.silver data/lake --vcf $VCF            # bronze → silver
+uv run python -m genomics.catalog data/lake                      # views + QC summary
+```
+
+| Table (under `data/lake/`) | Grain | Notes |
+| --- | --- | --- |
+| `bronze_variants` | one row per well-formed VCF line | genotypes kept as an array; `reference_build` on every row |
+| `quarantine` | one row per malformed line | raw line, source file, reason |
+| `silver_variants` | one row per (chrom, pos, ref, alt) | multi-allelic sites split; deterministic dedup; partitioned by `chrom` |
+| `silver_genotypes` | one row per (variant, sample) | `alt_count` null when missing; partitioned by `chrom` |
+
+Every step is safe to rerun: outputs are overwritten (silver per chromosome partition),
+and a wrong or mixed reference build is refused before anything is written.
+
