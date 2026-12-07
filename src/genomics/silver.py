@@ -12,6 +12,8 @@ Flow:
       → explode + derive       one row per (variant, sample)
     silver_genotypes           gt, alt_count (null when missing), is_called    (sets up Q7)
 
+Both silver tables are written partitioned by chrom (see ``genomics.store``).
+
 Design choices:
 - The build guard *fails*, never filters. A table holding two builds is an upstream
   bug; filtering would silently drop rows and shrink every count downstream.
@@ -36,9 +38,16 @@ from pathlib import Path
 from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
-from genomics.ingest import BuildMismatchError, explode_genotypes, read_header
+from genomics.ingest import (
+    BRONZE_COLUMNS,
+    BuildMismatchError,
+    explode_genotypes,
+    read_header,
+)
+from genomics.store import read_table, write_partitioned
 
 VARIANT_KEY = ["chrom", "pos", "ref", "alt"]
+PARTITION_BY = ["chrom"]  # folders chrom=22/ etc.: queries filter by chromosome
 
 SILVER_VARIANT_COLUMNS = [
     ("chrom", "string"),
@@ -221,26 +230,28 @@ def build_silver(
     ``samples`` is the VCF header's sample order: bronze stores genotypes by
     position, so the order is what turns position 3 into a sample ID.
 
-    Idempotent: overwrite mode. Guards run before anything is written.
+    Idempotent: dynamic partition overwrite, so a rerun replaces this chromosome's
+    folders and leaves other chromosomes alone (Q8). Guards run before any write.
     """
     lake = Path(lake_dir)
-    bronze = spark.read.parquet(str(lake / "bronze_variants"))
+    bronze = read_table(spark, lake / "bronze_variants", BRONZE_COLUMNS)
     build = assert_single_build(bronze, cfg.expected_build)
     assert_genotype_width(bronze, len(samples))
 
-    variants_path = str(lake / "silver_variants")
-    genotypes_path = str(lake / "silver_genotypes")
-    to_silver_variants(bronze).write.mode("overwrite").parquet(variants_path)
+    variants_path = lake / "silver_variants"
+    genotypes_path = lake / "silver_genotypes"
+    write_partitioned(to_silver_variants(bronze), variants_path, PARTITION_BY)
 
     # Read the written table back instead of reusing the DataFrame: the genotype
     # step then starts from files, not by re-running the split + window shuffle.
-    variants = spark.read.parquet(variants_path)
-    genotype_calls(variants, samples).write.mode("overwrite").parquet(genotypes_path)
+    # read_table also keeps chrom a STRING (a bare read would infer INT from chrom=22).
+    variants = read_table(spark, variants_path, SILVER_VARIANT_COLUMNS)
+    write_partitioned(genotype_calls(variants, samples), genotypes_path, PARTITION_BY)
 
     return SilverResult(
         n_bronze=bronze.count(),
         n_variants=variants.count(),
-        n_genotypes=spark.read.parquet(genotypes_path).count(),
+        n_genotypes=read_table(spark, genotypes_path, SILVER_GENOTYPE_COLUMNS).count(),
         build=build,
     )
 

@@ -25,6 +25,7 @@ from genomics.silver import (
     genotype_calls,
     to_silver_variants,
 )
+from genomics.store import read_table
 from genomics.synthetic import GeneratorConfig, generate
 
 BRONZE_DDL = ", ".join(f"{name} {dtype}" for name, dtype in BRONZE_COLUMNS)
@@ -68,9 +69,9 @@ def lake(spark, tmp_path_factory):
         manifest=manifest,
         samples=samples,
         result=result,
-        bronze=spark.read.parquet(str(lake_dir / "bronze_variants")),
-        variants=spark.read.parquet(str(lake_dir / "silver_variants")),
-        genotypes=spark.read.parquet(str(lake_dir / "silver_genotypes")),
+        bronze=read_table(spark, lake_dir / "bronze_variants", BRONZE_COLUMNS),
+        variants=read_table(spark, lake_dir / "silver_variants", SILVER_VARIANT_COLUMNS),
+        genotypes=read_table(spark, lake_dir / "silver_genotypes", SILVER_GENOTYPE_COLUMNS),
     )
 
 
@@ -215,6 +216,10 @@ def test_genotype_width_must_match_sample_count(spark, tmp_path):
         build_silver(spark, tmp_path, samples=["S0", "S1"])
 
 
-def test_rerun_gives_same_result(spark, lake):
-    assert build_silver(spark, lake.dir, lake.samples) == lake.result
-    assert lake.result.n_genotypes == lake.result.n_variants * len(lake.samples)
+def test_rerun_gives_same_result(spark, lake, tmp_path):
+    # Own lake: a rerun deletes old files, which would break the shared fixture's
+    # DataFrames (they remember the file list they were created with).
+    ingest_vcf(spark, lake.vcf, tmp_path, IngestConfig(n_partitions=4))
+    first = build_silver(spark, tmp_path, lake.samples)
+    assert build_silver(spark, tmp_path, lake.samples) == first == lake.result
+    assert first.n_genotypes == first.n_variants * len(lake.samples)
